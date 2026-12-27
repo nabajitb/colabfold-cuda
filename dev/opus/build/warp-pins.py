@@ -58,7 +58,8 @@ def entries(p):
     wrappers = re.findall(r"\bvoid __device_stub_(_Z\w+)\([^;{}]*\)\s*\{([^{}]*)\}", header)
     order = []
     for name, body in wrappers:
-        cast = re.findall(r"__cudaLaunch\(\(\(char \*\)\(\(void \( \*\)\(([^;\n]*?)\)\)([^;\n]*?)\)\), \d+U\);", body)
+        # CUDA 13.2 emits __cudaLaunch(pointer) without the trailing unsigned argument.
+        cast = re.findall(r"__cudaLaunch\(\(\(char \*\)\(\(void \( \*\)\(([^;\n]*?)\)\)([^;\n]*?)\)\)(?:, \d+U)?\);", body)
         ensure(len(cast) == 1, "Unsupported kernel launch cast in " + name)
         ensure(
             comparable(cast[0][0]) == comparable(prototypes[name]),

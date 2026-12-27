@@ -24,6 +24,29 @@ class Families(unittest.TestCase):
         self.root = Path(tmp.name)
         self.hints = self.root / "hints.json"
 
+    def test_buffered_launch_forms(self):
+        # The second registration is still buffered. Recover it from the first wrapper.
+        stub = self.root / "stub.c"
+        entries = split["pins"]["entries"]
+        source = """void __device_stub__Z4demoILi0EEv5Param(const struct Param&);
+void __device_stub__Z4demoILi1EEv5Param(const struct Param&);
+void __device_stub__Z4demoILi0EEv5Param(const struct Param& a) {
+    __cudaLaunch(((char *)((void ( *)(const struct Param))demo<0> ))SUFFIX);
+}
+void __device_stub__Z4demoILi1EEv5Param(const struct Param& a) {
+    __cudaLaunch(((char *)((void ( *)(const struct Param))demo<1> ))SUFFIX);
+}
+__cudaRegisterEntry(H, ((void ( *)(const struct Param))demo<1> ), _Z4demoILi1EEv5Param, (-1));
+"""
+        for suffix in (", 1U", ""):
+            with self.subTest(suffix=suffix):
+                stub.write_text(source.replace("SUFFIX", suffix))
+                _, recovered = entries(stub)
+                self.assertEqual(recovered, [("const struct Param", "demo<0> ", "_Z4demoILi0EEv5Param")])
+        stub.write_text(source.replace("SUFFIX", ", bad"))
+        with self.assertRaisesRegex(ValueError, "Unsupported kernel launch cast"):
+            entries(stub)
+
     def test_forward(self):
         main, side, new = [f"_Z4sameILi{i}EEvi" for i in (1, 2, 3)]
         old, fresh = [f"_Z4sideILi{i}EEvi" for i in (4, 5)]
