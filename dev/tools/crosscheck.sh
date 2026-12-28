@@ -35,9 +35,10 @@ wdir() { "$F/fetch-weights" "$1" | sed -n "s|^$1: \(/.*\)|\1|p"; }    # (a model
 FX="$repo/fixtures"; S5=$(seqof "$FX/5caj-crystal.pdb" A); SA=$(seqof "$FX/1brs-crystal.pdb" A); SD=$(seqof "$FX/1brs-crystal.pdb" D)
 in="$out/inputs"; mkdir -p "$in"
 
-mapfile -t ED < <(wdir ef2-fast-600m)
-EF=(--weights="${ED[0]}" --esmc-weights="${ED[1]}")
+ED=()
+while IFS= read -r d; do ED+=("$d"); done < <(wdir ef2-fast-600m)
 if [ ${#ED[@]} -eq 2 ]; then
+  EF=(--weights="${ED[0]}" --esmc-weights="${ED[1]}")
   build ef2
   ex() { local d="$in/ef2-$1"; shift; [ -f "$d/model.idx" ] || "$F/ef2-featurise" "$d" "$@" > /dev/null; }
   ex 6mrr --sequence=$S6; ex 5caj --sequence=$S5; ex 1brs --sequence=$SA:$SD
