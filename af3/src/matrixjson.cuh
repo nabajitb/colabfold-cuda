@@ -297,11 +297,23 @@ inline void forRanges(int n, int parts, Fn&& fn) {
     if (job->err) std::rethrow_exception(job->err);
     return;
   }
-  std::vector<std::thread> th;
-  th.reserve(parts - 1);
-  for (int k = 1; k < parts; ++k) th.emplace_back([&fn, n, parts, k] { fn(k, (int)((long long)n * k / parts), (int)((long long)n * (k + 1) / parts)); });
-  fn(0, 0, (int)((long long)n / parts));
-  for (auto& t : th) t.join();
+  std::mutex m;
+  std::exception_ptr err;
+  auto run = [&](int k) {
+    try { fn(k, (int)((long long)n * k / parts), (int)((long long)n * (k + 1) / parts)); }
+    catch (...) { std::lock_guard<std::mutex> g(m); if (!err) err = std::current_exception(); }
+  };
+  {
+    // Join before reading err, also if starting a later thread fails.
+    struct Joined {
+      std::vector<std::thread> th;
+      ~Joined() { for (auto& t : th) if (t.joinable()) t.join(); }
+    } workers;
+    workers.th.reserve(parts - 1);
+    for (int k = 1; k < parts; ++k) workers.th.emplace_back(run, k);
+    run(0);
+  }
+  if (err) std::rethrow_exception(err);
 }
 inline std::vector<std::string> renderParts(const float* values, int n, int parts) {
   parts = std::max(1, std::min(parts, std::max(n, 1)));
